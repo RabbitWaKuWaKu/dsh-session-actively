@@ -1,0 +1,54 @@
+{
+  "name": "dsh-session-actively",
+  "version": "1.0.0",
+  "description": "Left sidebar page for DeepSeek Harness: running sessions on top, other sessions by last activity below, one click to switch.",
+  "type": "module",
+  "license": "MIT",
+  "author": "RabbitWaKuWaKu",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RabbitWaKuWaKu/dsh-session-actively.git"
+  },
+  "homepage": "https://github.com/RabbitWaKuWaKu/dsh-session-actively#readme",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "sessions",
+    "sidebar",
+    "recent-sessions",
+    "productivity"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "check": "node scripts/check.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
