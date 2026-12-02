@@ -4,6 +4,10 @@ A left-sidebar page for **DeepSeek Harness (DSH)**: running sessions on top, eve
 
 一个给 **DeepSeek Harness (DSH)** 用的左侧栏页面：上方列出正在运行的会话，下方按最近活跃时间排列其他会话，并显示最近活跃时间；点击任意一行即可切换。
 
+## Screenshot · 截图
+
+<img src="assets/screenshot-1.png" width="900" alt="The Session activity page: running sessions on top, other sessions ordered by last activity below, and the sidebar entry highlighted.">
+
 ## Features · 功能
 
 - **Running first.** Sessions with an active turn appear in the top section, newest activity first, with a live status pill and their last-active time.
