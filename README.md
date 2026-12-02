@@ -60,7 +60,6 @@ This is a client-only bundle with no Host half. It reads the two Client snapshot
 
 - Built and tested against **DSH 0.2.2-rc.5** (Web/Desktop client). Targets DSH 0.2.x.
 - Node.js **>= 22**.
-- Client-only bundle: no host dependencies, no peer `@deepseek-ai/*` packages.
 
 ## Limitations
 

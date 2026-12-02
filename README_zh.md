@@ -60,7 +60,6 @@ dsh plugin --profile web add dsh-session-actively
 
 - 在 **DSH 0.2.2-rc.5**（Web/Desktop 客户端）上构建和测试，面向 DSH 0.2.x。
 - Node.js **>= 22**。
-- 纯客户端 bundle：没有 Host 依赖，也没有 `@deepseek-ai/*` peer 依赖。
 
 ## 限制
 
