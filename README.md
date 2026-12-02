@@ -59,6 +59,7 @@ This is a client-only bundle with no Host half. It reads the two Client snapshot
 ## Compatibility
 
 - Built and tested against **DSH 0.2.2-rc.5** (Web/Desktop client). Targets DSH 0.2.x.
+- Declared host requirement: `engines.dsh` = `>=0.2.0-0 <0.3.0-0` (any DSH 0.2.x, stable or prerelease).
 - Node.js **>= 22**.
 
 ## Limitations

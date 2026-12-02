@@ -59,6 +59,7 @@ dsh plugin --profile web add dsh-session-actively
 ## 兼容性
 
 - 在 **DSH 0.2.2-rc.5**（Web/Desktop 客户端）上构建和测试，面向 DSH 0.2.x。
+- 声明的宿主要求：`engines.dsh` = `>=0.2.0-0 <0.3.0-0`（任意 DSH 0.2.x，含预发布）。
 - Node.js **>= 22**。
 
 ## 限制

@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-actively",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Left sidebar page for DeepSeek Harness: running sessions on top, other sessions by last activity below, one click to switch.",
   "type": "module",
   "license": "MIT",
@@ -52,6 +52,7 @@
     }
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22",
+    "dsh": ">=0.2.0-0 <0.3.0-0"
   }
 }
