@@ -15,6 +15,8 @@ English | [Chinese](README_zh.md)
 - **One click to switch.** Clicking a row opens that session through the app's own navigation (`ctx.uiWorkspace.openSession`).
 - **Live, no polling loop.** Both lists follow the existing Client session snapshot; the only timer is a 30-second tick that keeps relative times ("3 min ago") truthful.
 - **Clean lists.** Draft sessions (never sent a message) and archived sessions stay out, matching the sidebar's own session navigation.
+- **Search titles and content.** The field filters by session title and, when the Host session index is available, by message content. Results are sorted by last activity and content matches show a short snippet. Press `/` to focus and `Esc` to clear.
+- **Optional running accent.** Turn on a muted gradient accent for running sessions and pick one of seven colors; the sidebar icon shows a matching gradient dot while something is running. The choice is stored in this browser.
 - **Bilingual UI.** English and Simplified Chinese dictionaries; follows the app locale.
 
 ## Install
@@ -40,6 +42,8 @@ After enabling, the left sidebar gets an entry **Recently active** (a list glyph
 - Top section **Running**: sessions currently running a turn.
 - Bottom section **Recently active**: everything else, newest activity first.
 - Click any row to switch to that session; the app navigates to it as if you picked it in the sidebar.
+- Use the search box (or press `/`) to filter by title and content; clear it with `Esc` or the × button.
+- Open **Display** to toggle the running accent and pick a color. The setting is local to this browser and applies immediately to the page and the sidebar icon.
 - When more than 20 sessions are in the recent list, use **Show all N** below it.
 
 ## Data and privacy
@@ -47,14 +51,15 @@ After enabling, the left sidebar gets an entry **Recently active** (a list glyph
 | What is shown | Where it comes from |
 | --- | --- |
 | Session list, title, running state, last activity | `ctx.sessions.list` — the Host-pushed Client snapshot |
+| Content search | `ctx.sessions.search` — the Host's own session message index; no network |
 | Workspace name | `ctx.workspaces.list` (`sessionIds` membership), falling back to the `cwd` folder name |
 | Switching sessions | `ctx.uiWorkspace.openSession(sessionId)` — DSH's own navigation |
 
-The plugin adds no Host service, projection, RPC, tool, network request, or storage. It never sends session data anywhere. Turning the bundle off removes both the sidebar entry and the page; the layout falls back to the Conversation view.
+The plugin adds no Host service, projection, RPC, tool, network request, or storage. It never sends session data anywhere. Content search is answered by the Host's own session index; the accent setting lives in this browser's `localStorage`. Turning the bundle off removes both the sidebar entry and the page; the layout falls back to the Conversation view.
 
 ## Security
 
-This is a client-only bundle with no Host half. It reads the two Client snapshots above and calls the app's own `openSession`; it makes no network requests, reads no files, runs no shell commands, and stores nothing. A static capability scan therefore reports no shell, file, network, credential, environment, or host-runtime capability, which is the expected result for a UI-only plugin.
+This is a client-only bundle with no Host half. It reads the two Client snapshots above, asks the Host's own session index when you search, and calls the app's own `openSession`; it makes no network requests, reads no files, runs no shell commands, and stores nothing except the accent setting in this browser. A static capability scan therefore reports no shell, file, network, credential, environment, or host-runtime capability, which is the expected result for a UI-only plugin.
 
 ## Compatibility
 
