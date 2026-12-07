@@ -6,7 +6,7 @@
 
 ## 截图
 
-<img src="assets/screenshot-1.png" width="900" alt="会话活跃度页面：上方是运行中的会话，下方按最近活跃时间排列其他会话，左侧栏入口高亮。">
+<img src="assets/screenshot-1.png" width="900" alt="会话活跃度页面：搜索框、运行中区块、最近活跃列表和显示设置入口。">
 
 ## 它会做什么
 

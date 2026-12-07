@@ -6,7 +6,7 @@ English | [Chinese](README_zh.md)
 
 ## Screenshot
 
-<img src="assets/screenshot-1.png" width="900" alt="The Session activity page: running sessions on top, other sessions ordered by last activity below, and the sidebar entry highlighted.">
+<img src="assets/screenshot-1.png" width="900" alt="The Session activity page with the search field, the running section, the recently active list, and the Display settings control.">
 
 ## What it does
 
