@@ -17,7 +17,7 @@
   "search.contentUnavailable": "Content index unavailable; matching titles only",
   "settings.title": "Display",
   "settings.accent": "Running accent",
-  "settings.accentHint": "Applies to the Running section only; muted colors, and the sidebar icon gets a matching dot.",
+  "settings.accentHint": "Applies to running sessions only: this page, workspace session rows, and the sidebar icon share the muted gradient.",
   "settings.color": "Color",
   "color.red": "Red",
   "color.orange": "Orange",

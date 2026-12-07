@@ -16,7 +16,7 @@ English | [Chinese](README_zh.md)
 - **Live, no polling loop.** Both lists follow the existing Client session snapshot; the only timer is a 30-second tick that keeps relative times ("3 min ago") truthful.
 - **Clean lists.** Draft sessions (never sent a message) and archived sessions stay out, matching the sidebar's own session navigation.
 - **Search titles and content.** The field filters by session title and, when the Host session index is available, by message content. Results are sorted by last activity and content matches show a short snippet. Press `/` to focus and `Esc` to clear.
-- **Optional running accent.** Turn on a muted gradient accent for running sessions and pick one of seven colors; the sidebar icon shows a matching gradient dot while something is running. The choice is stored in this browser.
+- **Optional running accent.** Turn on a muted gradient accent for running sessions and pick one of seven colors; the page, the workspace session rows in the sidebar, and the sidebar icon share the gradient while something is running. The choice is stored in this browser.
 - **Bilingual UI.** English and Simplified Chinese dictionaries; follows the app locale.
 
 ## Install
@@ -43,7 +43,7 @@ After enabling, the left sidebar gets an entry **Recently active** (a list glyph
 - Bottom section **Recently active**: everything else, newest activity first.
 - Click any row to switch to that session; the app navigates to it as if you picked it in the sidebar.
 - Use the search box (or press `/`) to filter by title and content; clear it with `Esc` or the × button.
-- Open **Display** to toggle the running accent and pick a color. The setting is local to this browser and applies immediately to the page and the sidebar icon.
+- Open **Display** to toggle the running accent and pick a color. The setting is local to this browser and applies immediately to the page, the workspace session rows, and the sidebar icon.
 - When more than 20 sessions are in the recent list, use **Show all N** below it.
 
 ## Data and privacy

@@ -17,7 +17,7 @@
   "search.contentUnavailable": "内容索引不可用，仅按标题匹配",
   "settings.title": "显示设置",
   "settings.accent": "运行中重点色",
-  "settings.accentHint": "只影响「运行中」区块；颜色低饱和，侧栏图标也会显示同色圆点。",
+  "settings.accentHint": "只作用于运行中的会话：本页区块、工作区会话行和侧栏图标都会显示同色渐变；颜色低饱和。",
   "settings.color": "颜色",
   "color.red": "赤",
   "color.orange": "橙",

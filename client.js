@@ -42,6 +42,26 @@ window.__ModuleLoader__.load({
     ]
     const ACCENT_BY_ID = Object.fromEntries(ACCENTS.map((accent) => [accent.id, accent]))
     const DEFAULT_SETTINGS = { accent: false, color: 'blue' }
+    /** Class and stylesheet for the native workspace session rows. */
+    const NATIVE_CLASS = 'dsh-session-actively-native-accent'
+    const NATIVE_STYLE = `
+[data-row-key^="session:"].${NATIVE_CLASS} {
+  position: relative;
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--dsa-from) 10%, transparent), transparent 55%);
+}
+[data-row-key^="session:"].${NATIVE_CLASS}::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(180deg, var(--dsa-from), var(--dsa-to));
+  opacity: 0.9;
+  pointer-events: none;
+}
+`
 
     const inject = ['slots', 'locale', 'sessions', 'workspaces', 'uiWorkspace']
 
@@ -110,7 +130,7 @@ window.__ModuleLoader__.load({
       'search.contentUnavailable': '内容索引不可用，仅按标题匹配',
       'settings.title': '显示设置',
       'settings.accent': '运行中重点色',
-      'settings.accentHint': '只影响「运行中」区块；颜色低饱和，侧栏图标也会显示同色圆点。',
+      'settings.accentHint': '只作用于运行中的会话：本页区块、工作区会话行和侧栏图标都会显示同色渐变；颜色低饱和。',
       'settings.color': '颜色',
       'color.red': '赤',
       'color.orange': '橙',
@@ -160,7 +180,7 @@ window.__ModuleLoader__.load({
       'search.contentUnavailable': 'Content index unavailable; matching titles only',
       'settings.title': 'Display',
       'settings.accent': 'Running accent',
-      'settings.accentHint': 'Applies to the Running section only; muted colors, and the sidebar icon gets a matching dot.',
+      'settings.accentHint': 'Applies to running sessions only: this page, workspace session rows, and the sidebar icon share the muted gradient.',
       'settings.color': 'Color',
       'color.red': 'Red',
       'color.orange': 'Orange',
@@ -936,6 +956,71 @@ window.__ModuleLoader__.load({
         window.addEventListener('storage', onStorage)
         return () => window.removeEventListener('storage', onStorage)
       }, 'dsh-session-actively: settings')
+
+      /* Decorate the native workspace session rows with the same accent.
+       * The row exposes data-row-key="session:<id>"; this is a best-effort
+       * visual layer, not a data source, and it is removed on dispose. */
+      ctx.effect(() => {
+        if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || !document.body) {
+          return () => {}
+        }
+        const styleId = 'dsh-session-actively-native-accent-style'
+        let style = document.getElementById(styleId)
+        if (!style) {
+          style = document.createElement('style')
+          style.id = styleId
+          document.head.appendChild(style)
+        }
+        style.textContent = NATIVE_STYLE
+
+        let timer = 0
+        const applyRows = () => {
+          const snapshot = ctx.sessions && ctx.sessions.list ? ctx.sessions.list.getSnapshot() : null
+          const settings = currentSettings
+          const accent = ACCENT_BY_ID[settings.color] || ACCENT_BY_ID.blue
+          const rows = document.querySelectorAll('[data-row-key^="session:"]')
+          for (const row of rows) {
+            const key = row.getAttribute('data-row-key') || ''
+            const sessionId = key.slice('session:'.length)
+            const summary = snapshot && snapshot.byId ? snapshot.byId[sessionId] : undefined
+            const on = settings.accent === true && summary !== undefined && summary.running === true && summary.blank !== true
+            if (on) {
+              row.classList.add(NATIVE_CLASS)
+              row.style.setProperty('--dsa-from', accent.from)
+              row.style.setProperty('--dsa-to', accent.to)
+            } else if (row.classList.contains(NATIVE_CLASS)) {
+              row.classList.remove(NATIVE_CLASS)
+              row.style.removeProperty('--dsa-from')
+              row.style.removeProperty('--dsa-to')
+            }
+          }
+        }
+        const schedule = () => {
+          if (timer) return
+          timer = setTimeout(() => {
+            timer = 0
+            applyRows()
+          }, 80)
+        }
+        const observer = new MutationObserver(schedule)
+        observer.observe(document.body, { childList: true, subtree: true })
+        const listed = ctx.sessions && ctx.sessions.list
+        const unsubscribeSessions = listed && typeof listed.subscribe === 'function' ? listed.subscribe(schedule) : () => {}
+        const unsubscribeSettings = settingsStore.subscribe(schedule)
+        applyRows()
+        return () => {
+          observer.disconnect()
+          unsubscribeSessions()
+          unsubscribeSettings()
+          if (timer) clearTimeout(timer)
+          for (const row of document.querySelectorAll('.' + NATIVE_CLASS)) {
+            row.classList.remove(NATIVE_CLASS)
+            row.style.removeProperty('--dsa-from')
+            row.style.removeProperty('--dsa-to')
+          }
+          style.remove()
+        }
+      }, 'dsh-session-actively: native sidebar accent')
 
       /* The page closes over its own context instead of relying on a ctx prop. */
       const Page = (props) => h(RunningSessionsPage, Object.assign({}, props, { ctx, t }))
