@@ -1,1 +1,1 @@
-![A left-sidebar page listing running sessions above recently active sessions](preview.svg)
+![Search field, a running session accented with a muted purple gradient, and the recently active list below](preview.svg)

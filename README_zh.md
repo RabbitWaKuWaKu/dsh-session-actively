@@ -82,6 +82,8 @@ npm run check   # 校验中英文字典键集、清单文件与客户端注册
 
 客户端部分是普通浏览器代码，通过 DSH 的 `window.__ModuleLoader__` 加载，不需要打包器。本地目录可以 link 进 profile 开发；客户端模块系统会通过 DSH 的 HMR 传输自动重载修改后的 `client.js`。
 
+版本变化见 [CHANGELOG.md](CHANGELOG.md)。
+
 ## 许可证
 
 [MIT](LICENSE) © 2026 RabbitWaKuWaKu

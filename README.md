@@ -82,6 +82,8 @@ npm run check   # validates locale key parity, manifest files and client registr
 
 The client half is plain browser code loaded through DSH's `window.__ModuleLoader__`; it requires no bundler. A local directory can be linked into a profile for development, and the Client module system reloads an edited `client.js` through DSH's HMR transport.
 
+Release notes are in [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
 [MIT](LICENSE) © 2026 RabbitWaKuWaKu

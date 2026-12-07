@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Session activity",
-    "description": "Adds a left-sidebar page that lists running sessions on top and other sessions by last activity below, with title/content search, a muted gradient accent for running sessions, per-row last-active time, and one-click switching. Data stays local.",
+    "description": "Adds a left-sidebar page that lists running sessions on top and other sessions by last activity below, with title/content search, a muted gradient accent for running sessions (page, workspace rows, sidebar icon), per-row last-active time, and one-click switching. Data stays local.",
     "detail": "docs/DETAIL.md"
   },
   "panel": "Recently active",
