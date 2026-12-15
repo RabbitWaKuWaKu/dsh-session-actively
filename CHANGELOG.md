@@ -4,6 +4,13 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.3.1] - 2026-12-15
+
+### Changed
+
+- Widened `engines.dsh` to `>=0.2.0-0`, so the plugin is accepted on DSH 0.2.x,
+  0.3.x, and newer versions with no upper bound.
+
 ## [1.3.0] - 2026-12-15
 
 ### Changed

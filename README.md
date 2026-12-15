@@ -63,8 +63,8 @@ This is a client-only bundle with no Host half. It reads the two Client snapshot
 
 ## Compatibility
 
-- Built and tested against **DSH 0.3.0-rc.2** (Web/Desktop client). Targets DSH 0.3.x.
-- Declared host requirement: `engines.dsh` = `^0.3.0-rc.2`.
+- Built and tested against **DSH 0.3.0-rc.2** (Web/Desktop client); the same client APIs are used on DSH 0.2.x.
+- Declared host requirement: `engines.dsh` = `>=0.2.0-0` (no upper bound).
 - Runs on the React 19 client runtime introduced in DSH 0.2.3.
 - Node.js **>= 22**.
 
