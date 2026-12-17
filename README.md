@@ -2,7 +2,7 @@
 
 A left-sidebar page for **DeepSeek Harness (DSH)**: running sessions on top, every other session ordered by its last activity below, each with its last-active time. Click a row to switch to that session.
 
-English | [Chinese](README_zh.md)
+English | [简体中文](README_zh.md)
 
 ## Screenshot
 
