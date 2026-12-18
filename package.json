@@ -1,7 +1,7 @@
 {
   "name": "dsh-session-actively",
-  "version": "1.3.1",
-  "description": "Left sidebar page for DeepSeek Harness: running sessions on top, other sessions by last activity below, title/content search, an optional muted accent, and one-click switching.",
+  "version": "1.4.0",
+  "description": "Left sidebar page for DeepSeek Harness: running sessions on top, other sessions by last activity below, title/content search, an optional breathing accent and rainbow outline, approval-waiting badges, and one-click switching.",
   "type": "module",
   "license": "MIT",
   "author": "RabbitWaKuWaKu",
@@ -41,7 +41,8 @@
     "LICENSE"
   ],
   "scripts": {
-    "check": "node scripts/check.mjs"
+    "check": "node scripts/check.mjs",
+    "check:render": "node scripts/render-check.mjs"
   },
   "dsh": {
     "bundle": {
@@ -54,6 +55,6 @@
   },
   "engines": {
     "node": ">=22",
-    "dsh": ">=0.2.0-0"
+    "dsh": "^0.3.0-rc.2"
   }
 }

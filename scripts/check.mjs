@@ -34,6 +34,48 @@ expect(client.includes("ctx.slots.inject('main'"), 'client must register the mai
 expect(client.includes("ctx.slots.inject('sidebar.panellist'"), 'client must register the sidebar entry')
 expect(client.includes("label: () => t('panel')"), 'sidebar entry must resolve its label from locale')
 
+/*
+ * The client half inlines its dictionaries: the Client module loader resolves
+ * platform specifiers only, so it cannot read locale/*.json from this package.
+ * That makes two copies of every string, and only the JSON copies are checked
+ * for parity above, so compare both directions against the rendered text too.
+ */
+function inlineEntries(name) {
+  const start = client.indexOf(`const ${name} = {`)
+  if (start === -1) return undefined
+  const end = client.indexOf('\n    }', start)
+  if (end === -1) return undefined
+  const entries = new Map()
+  const pattern = /^\s*'((?:[^'\\]|\\.)+)'\s*:\s*'((?:[^'\\]|\\.)*)'\s*,\s*$/gm
+  for (const match of client.slice(start, end).matchAll(pattern)) {
+    entries.set(match[1].replace(/\\(['\\])/g, '$1'), match[2].replace(/\\(['\\])/g, '$1'))
+  }
+  return entries
+}
+
+const inlineZh = inlineEntries('zh')
+const inlineEn = inlineEntries('en')
+expect(inlineZh !== undefined, 'client.js must inline the zh dictionary')
+expect(inlineEn !== undefined, 'client.js must inline the en dictionary')
+
+if (inlineZh && inlineEn) {
+  /* Keys and values both: a value can be mangled by an encoding round-trip
+   * while every key still lines up, which is exactly what a text-only edit can do. */
+  const drifted = []
+  const compare = (label, inline, canonical) => {
+    for (const [key, value] of canonical) {
+      if (!inline.has(key)) drifted.push(`${label}:${key} missing from client.js`)
+      else if (inline.get(key) !== value) drifted.push(`${label}:${key} value differs`)
+    }
+    for (const key of inline.keys()) {
+      if (!canonical.has(key)) drifted.push(`${label}:${key} not in locale JSON`)
+    }
+  }
+  compare('zh', inlineZh, new Map(Object.entries(zh).filter(([key]) => key !== 'meta')))
+  compare('en', inlineEn, new Map(Object.entries(en).filter(([key]) => key !== 'meta')))
+  expect(drifted.length === 0, `inline dictionaries must match locale/*.json: ${drifted.join(', ')}`)
+}
+
 for (const path of ['index.js', 'cordis.patch.yml', 'icon.svg', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'docs/preview.svg', 'README.md', 'LICENSE']) {
   expect(existsSync(join(root, path)), `missing file: ${path}`)
 }
@@ -41,6 +83,14 @@ for (const path of ['index.js', 'cordis.patch.yml', 'icon.svg', 'docs/DETAIL.md'
 for (const file of pkg.files) {
   if (file.includes('*')) continue
   expect(existsSync(join(root, file)), `manifest files entry does not exist: ${file}`)
+}
+
+/* Storefronts read screenshots.json directly, so a moved or renamed image would
+ * only break on the marketplace page. */
+const screenshots = parse('screenshots.json')
+expect(Array.isArray(screenshots) && screenshots.length > 0, 'screenshots.json must list at least one image')
+for (const shot of screenshots) {
+  expect(typeof shot === 'string' && existsSync(join(root, shot)), `screenshots.json entry does not exist: ${shot}`)
 }
 
 if (errors.length > 0) {
