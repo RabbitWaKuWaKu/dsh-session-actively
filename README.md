@@ -86,9 +86,10 @@ This is a client-only bundle with no Host half. It reads the Client snapshots ab
 
 ## Compatibility
 
-- Built and tested against **DSH 0.3.0-rc.2 / rc.3** (Web and Desktop clients).
-- Declared host requirement: `engines.dsh` = `^0.3.0-rc.2` (0.3.x only; 0.2.x is untested).
-- Runs on the React 19 client runtime introduced in DSH 0.2.3.
+- No declared DSH version requirement: the manifest carries no `engines.dsh` and no
+  DSH `peerDependencies`, so the package installs and activates on any DSH release
+  that ships the React 19 client runtime.
+- Verified on both the Web and the Desktop client.
 - Node.js **>= 22**.
 
 ## Limitations

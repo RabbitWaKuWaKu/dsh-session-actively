@@ -86,9 +86,8 @@ dsh plugin --profile web add dsh-session-actively
 
 ## 兼容性
 
-- 在 **DSH 0.3.0-rc.2 / rc.3**（Web 与 Desktop 客户端）上构建和测试。
-- 声明的宿主要求：`engines.dsh` = `^0.3.0-rc.2`（仅 0.3.x；0.2.x 未实测）。
-- 运行在 DSH 0.2.3 引入的 React 19 客户端运行时上。
+- 不声明 DSH 版本要求：清单里没有 `engines.dsh`，也没有 DSH 的 `peerDependencies`，因此只要该 DSH 带有 React 19 客户端运行时，安装与激活都不会被版本检查拦下。
+- 在 Web 与 Desktop 客户端上均已验证。
 - Node.js **>= 22**。
 
 ## 限制

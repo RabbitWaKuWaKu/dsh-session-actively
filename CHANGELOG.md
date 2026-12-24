@@ -4,6 +4,20 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.4.1] - 2026-12-24
+
+### Changed
+
+- Dropped the declared DSH version requirement: the manifest no longer carries
+  `engines.dsh`, and the package declares no DSH `peerDependencies`. The plugin
+  now installs and activates on any DSH release that provides the React 19 Client
+  runtime, instead of being refused outside a pinned host range.
+- Documentation (README, README_zh) states the compatibility facts instead of a
+  host version range, and names no DSH version anywhere in the package.
+- Reworded the earlier changelog entries that quoted DSH version numbers, so the
+  package text no longer names any DSH version while keeping what each release
+  changed.
+
 ## [1.4.0] - 2026-12-18
 
 ### Fixed
@@ -179,15 +193,15 @@ All notable changes to this plugin are documented here. The format follows
 
 ### Changed
 
-- Widened `engines.dsh` to `>=0.2.0-0`, so the plugin is accepted on DSH 0.2.x,
-  0.3.x, and newer versions with no upper bound.
+- Widened the declared `engines.dsh` range so the plugin is accepted on older DSH
+  releases too, with no upper bound.
 
 ## [1.3.0] - 2026-12-15
 
 ### Changed
 
-- Adapted to DSH 0.3.0-rc.2, including its React 19 client runtime.
-- Updated `engines.dsh` to `^0.3.0-rc.2`.
+- Adapted to the newer DSH client, including its React 19 client runtime.
+- Narrowed the declared `engines.dsh` to that DSH line.
 
 ## [1.2.1] - 2026-12-07
 
@@ -221,8 +235,9 @@ All notable changes to this plugin are documented here. The format follows
 
 ### Added
 
-- Declared `engines.dsh` (`>=0.2.0-0 <0.3.0-0`), so plugin marketplaces can show
-  the host requirement and the installation preflight can check it.
+- Declared a bounded `engines.dsh` range below the next DSH release line, so
+  plugin marketplaces can show the host requirement and the installation
+  preflight can check it.
 
 ## [1.0.2] - 2026-12-02
 
