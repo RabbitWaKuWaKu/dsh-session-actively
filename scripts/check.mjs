@@ -33,6 +33,8 @@ expect(client.includes("const PANEL_ID = 'dsh-session-actively'"), 'panel id mus
 expect(client.includes("ctx.slots.inject('main'"), 'client must register the main page')
 expect(client.includes("ctx.slots.inject('sidebar.panellist'"), 'client must register the sidebar entry')
 expect(client.includes("label: () => t('panel')"), 'sidebar entry must resolve its label from locale')
+expect(client.includes("ctx.slots.inject('settings.section'"), 'client must register its Settings section')
+expect(client.includes("ctx.slots.inject('settings.section.icon'"), 'client must register the Settings section icon')
 
 /*
  * The client half inlines its dictionaries: the Client module loader resolves

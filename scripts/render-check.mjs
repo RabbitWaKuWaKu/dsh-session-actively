@@ -541,15 +541,13 @@ const check = (name, condition, detail) => {
   check('I2c the settings body contains the workspace-spinner toggle', bodyText.includes('工作区名称后'))
   check('I2d the settings body contains the scope choices',
     bodyText.includes('所有运行中会话') && bodyText.includes('仅最近活跃的一个'))
-  /* Information architecture: styles, then locations, then scope, with the
-   * technical notes quarantined at the bottom. */
-  const order = ['实时预览', '运行中样式', '显示范围', '显示策略', '高级与实验性']
+  /* Information architecture: styles, then locations, then scope. */
+  const order = ['实时预览', '运行中样式', '显示范围', '显示策略']
     .map((label) => bodyText.indexOf(label))
   check('I10 the panel groups appear in a fixed order',
     order.every((at) => at >= 0) && order.every((at, i) => i === 0 || at > order[i - 1]), JSON.stringify(order))
-  const beforeAdvanced = bodyText.slice(0, bodyText.indexOf('高级与实验性'))
-  check('I11 implementation details stay out of the main copy',
-    !beforeAdvanced.includes('data-row-key') && !beforeAdvanced.includes('55%'))
+  check('I11 the panel carries no implementation notes',
+    !bodyText.includes('高级与实验性') && !bodyText.includes('data-row-key'))
   check('I12 the preview wears what the switches promise',
     findAll(tree, (n) => hasClass(n, '__previewRow')).length === 1
     && findAll(tree, (n) => hasClass(n, '__previewRow') && hasClass(n, '__rainbowRing')).length === 1)
@@ -673,12 +671,45 @@ const check = (name, condition, detail) => {
   }
   const archived = { items: [], archivedSessionIds: ['a'], pinnedSessionIds: [] }
   const live = { items: [], archivedSessionIds: [], pinnedSessionIds: [] }
-  const circles = (workspaces) => findAll(
+  const badgeOn = (workspaces) => findAll(
     mount(iconOf(mod, { sessions, workspaces }), {}).render(),
-    (n) => n.tag === 'circle',
+    (n) => hasClass(n, '__liveBadge'),
   ).length
-  check('O1 an archived running Session leaves the icon dot off', circles(archived) === 1)
-  check('O2 a visible running Session still lights it', circles(live) === 2)
+  check('O1 an archived running Session leaves the icon badge off', badgeOn(archived) === 0)
+  check('O2 a visible running Session still lights it', badgeOn(live) === 1)
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  check('O3 the glyph is the lavender bubble from the design',
+    /M16 4\.5c6 0 10\.5 4 10\.5 9\.1/.test(source)
+    && /stopColor: '#E0C3FC'/.test(source)
+    && /stopColor: '#B794F4'/.test(source)
+    && /stopColor: '#7C3AED'/.test(source))
+  /* The shell asks for 20 px and also tells the icon whether its panel is the
+   * selected one, so the mark has two states to answer: hover on the row and
+   * the selected row. */
+  const glyphOf = (props) => findAll(
+    mount(iconOf(mod, { sessions, workspaces: live }), props).render(),
+    (n) => n.tag === 'svg',
+  )[0]
+  const idle = glyphOf({ size: 20, active: false })
+  const picked = glyphOf({ size: 20, active: true })
+  check('O4 the glyph floors at 24 px so its eyes stay apart',
+    idle !== undefined && Number(idle.props.width) === 24 && Number(idle.props.height) === 24,
+    idle ? idle.props.width : 'missing')
+  check('O5 the selected panel marks the glyph',
+    picked !== undefined && hasClass(picked, '__bubblePicked')
+    && !hasClass(idle, '__bubblePicked'))
+  check('O6 hover and selection both scale the glyph',
+    /button:hover \.\$\{cls\('bubble'\)\}/.test(source)
+    && /\$\{cls\('bubble'\)\}:hover/.test(source)
+    && /\$\{cls\('bubblePicked'\)\} \{[\s\S]{0,140}transform: scale\(1\.06\)/.test(source)
+    && /\.\$\{cls\('bubblePicked'\)\} \{[^}]*\}/.test(source)
+    && !/drop-shadow/.test(source))
+  /* The bundle's own icon must wear the same mark as the sidebar entry. */
+  const iconFile = readFileSync(new URL('../icon.svg', import.meta.url), 'utf8')
+  check('O7 the plugin icon is the same bubble',
+    iconFile.includes('M16 4.5c6 0 10.5 4 10.5 9.1')
+    && iconFile.includes('#E0C3FC')
+    && iconFile.includes('#7C3AED'))
 }
 
 /* --- case P: a blocked newest Session must not swallow the ring slot ----- */
@@ -766,8 +797,8 @@ const check = (name, condition, detail) => {
     scope: 'all',
   })
   const iconTree = mount(iconOf(iconOff, { sessions, workspaces: emptyWorkspaces }), {}).render()
-  check('T2 turning the icon location off drops its live dot',
-    findAll(iconTree, (n) => n.tag === 'circle').length === 1)
+  check('T2 turning the icon location off drops its live badge',
+    findAll(iconTree, (n) => hasClass(n, '__liveBadge')).length === 0)
 }
 
 /* --- case U: timers and completion chips --------------------------------- */
@@ -1251,6 +1282,142 @@ const check = (name, condition, detail) => {
   check('M16 both row glyphs are filled, not outlined',
     /className: cls\('groupIcon'\)[\s\S]{0,120}fill: 'currentColor'/.test(source)
     && /className: cls\('chatIcon'\)[\s\S]{0,120}fill: 'currentColor'/.test(source))
+}
+
+/* --- case AE: the Settings section carries the same switches ------------- */
+{
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  const { ctx, registrations } = makeCtx({
+    sessions: { ids: [], byId: {}, workspaces: emptyWorkspaces },
+    workspaces: emptyWorkspaces,
+  })
+  mod.apply(ctx)
+  const section = registrations.find((entry) => entry.options.name === 'settings.section')
+  check('AE1 the settings section is registered', section !== undefined)
+  check('AE2 the section keeps its own id, order and lazily read label',
+    section !== undefined
+    && section.options.id === 'dsh-session-actively'
+    && section.options.order === 130
+    && section.options.label() === '会话活跃')
+  check('AE3 the section has a navigation icon addressed by the same id',
+    registrations.some((entry) => entry.options.name === 'settings.section.icon'
+      && entry.options.id === 'dsh-session-actively'))
+  check('AE4 both surfaces render one shared form component',
+    (source.match(/h\(DisplaySettingsForm, \{ t, settings, scheme/g) || []).length === 2)
+  check('AE4b the section uses its own radio group name',
+    /scopeName: 'dsa-scope-section'/.test(source)
+    && (source.match(/name: scopeName,/g) || []).length === 2)
+  const tree = mount(section.Component, {}).render()
+  const text = textOf(tree)
+  check('AE5 the section offers every display switch',
+    text.includes('背景呼吸高亮') && text.includes('边框炫彩描边') && text.includes('工作区名称后'))
+  check('AE6 the section says the two surfaces share one store',
+    text.includes('同一份偏好') && text.includes('localStorage'))
+  check('AE7 the section renders the same live preview',
+    findAll(tree, (n) => hasClass(n, '__previewRow')).length === 1
+    && findAll(tree, (n) => hasClass(n, '__previewRow') && hasClass(n, '__rainbowRing')).length === 1)
+  check('AE8 the section is a settings page, not the full-height page',
+    findAll(tree, (n) => hasClass(n, '__sectionPage')).length === 1
+    && findAll(tree, (n) => hasClass(n, '__sectionTitle')).length === 1)
+}
+
+/* --- case AF: reset asks first, then reports what it restored ------------ */
+{
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  const fixtures = () => ({
+    sessions: { ids: [], byId: {}, phase: 'ready' },
+    workspaces: emptyWorkspaces,
+  })
+  const { ctx, registrations } = makeCtx(fixtures())
+  mod.apply(ctx)
+  const section = registrations.find((entry) => entry.options.name === 'settings.section')
+  const view = mount(section.Component, {})
+  let tree = view.render()
+  const trigger = findAll(tree, (n) => hasClass(n, '__resetButton'))[0]
+  check('AF1 the Settings page offers the reset trigger',
+    trigger !== undefined && textOf(trigger.children).includes('恢复默认'),
+    trigger ? textOf(trigger.children) : 'missing')
+  /* Both surfaces render the same form, so the page panel offers it too. */
+  const pageTrigger = findAll(mount(pageOf(mod, fixtures()), {}).render(), (n) => hasClass(n, '__resetButton'))
+  check('AF2 the page panel offers the same trigger', pageTrigger.length === 1)
+  /* Asking must not change anything yet. */
+  if (trigger) trigger.props.onClick()
+  tree = view.render()
+  const dialog = findAll(tree, (n) => hasClass(n, '__resetCard'))[0]
+  check('AF3 the trigger opens a confirmation instead of resetting',
+    dialog !== undefined && toggleState(tree, '背景呼吸高亮') === true)
+  check('AF4 the confirmation states the consequence',
+    dialog !== undefined && textOf(dialog.children).includes('不能撤销'))
+  const cancel = findAll(tree, (n) => hasClass(n, '__resetCancel'))[0]
+  if (cancel) cancel.props.onClick()
+  tree = view.render()
+  check('AF5 cancelling keeps every setting',
+    findAll(tree, (n) => hasClass(n, '__resetCard')).length === 0
+    && toggleState(tree, '背景呼吸高亮') === true)
+  /* Ask again and confirm: one store write restores every default. */
+  findAll(tree, (n) => hasClass(n, '__resetButton'))[0].props.onClick()
+  tree = view.render()
+  findAll(tree, (n) => hasClass(n, '__resetGo'))[0].props.onClick()
+  tree = view.render()
+  check('AF6 confirming restores every switch', toggleState(tree, '背景呼吸高亮') === false)
+  check('AF7 the preview follows the reset',
+    findAll(tree, (n) => hasClass(n, '__previewRow') && hasClass(n, '__isAccented')).length === 0)
+  const toast = findAll(tree, (n) => hasClass(n, '__resetToast'))[0]
+  check('AF8 a short notice names what was restored',
+    toast !== undefined && textOf(toast.children).includes('已恢复')
+    && textOf(toast.children).includes('背景呼吸高亮'))
+  /* The page's own panel renders from the same store, so a reset made in
+   * Settings must already be visible there without any extra call. */
+  const pageTree = mount(pageOf(mod, fixtures()), {}).render()
+  check('AF9 the page panel reads the same store after the reset',
+    findAll(pageTree, (n) => hasClass(n, '__previewRow') && hasClass(n, '__isAccented')).length === 0)
+  check('AF10 the reset is a normal store write, not a second store',
+    /function resetSettings\(\) \{[\s\S]{0,420}updateSettings\(/.test(source)
+    && (source.match(/localStorage\.setItem\(SETTINGS_KEY/g) || []).length === 1)
+  /* Undo puts back exactly what the reset replaced. */
+  const undo = findAll(tree, (n) => hasClass(n, '__resetUndo'))[0]
+  check('AF11 the notice offers an undo',
+    undo !== undefined && textOf(undo.children).includes('撤销'))
+  if (undo) undo.props.onClick()
+  tree = view.render()
+  check('AF12 undo restores the previous values',
+    toggleState(tree, '背景呼吸高亮') === true
+    && findAll(tree, (n) => hasClass(n, '__previewRow') && hasClass(n, '__isAccented')).length === 1)
+  const undoneToast = findAll(tree, (n) => hasClass(n, '__resetToast'))[0]
+  check('AF13 the notice confirms the undo',
+    undoneToast !== undefined && textOf(undoneToast.children).includes('原来的设置')
+    && findAll(tree, (n) => hasClass(n, '__resetUndo')).length === 0)
+  /* One more reset changes something again; the next has nothing to do. */
+  const confirmReset = () => {
+    findAll(tree, (n) => hasClass(n, '__resetButton'))[0].props.onClick()
+    tree = view.render()
+    findAll(tree, (n) => hasClass(n, '__resetGo'))[0].props.onClick()
+    tree = view.render()
+  }
+  confirmReset()
+  confirmReset()
+  const idleToast = findAll(tree, (n) => hasClass(n, '__resetToast'))[0]
+  check('AF14 a reset with nothing to restore says so and offers no undo',
+    idleToast !== undefined && textOf(idleToast.children).includes('已经是默认值')
+    && findAll(tree, (n) => hasClass(n, '__resetUndo')).length === 0)
+  /* The notice is a courtesy: it leaves on its own. */
+  advance(6000)
+  tree = view.render()
+  check('AF15 the notice disappears on its own',
+    findAll(tree, (n) => hasClass(n, '__resetToast')).length === 0)
+  check('AF16 one Escape closes only the confirmation',
+    /window\.addEventListener\('keydown', onKeyDown, true\)/.test(source)
+    && /event\.stopPropagation\(\)/.test(source))
+  /* The notice appears where the eye already is: the viewport centre, the same
+   * spot the confirmation used. A bottom-edge notice sits behind the composer. */
+  const toastRule = source.match(/\.\$\{cls\('resetToast'\)\} \{([\s\S]*?)\n\}/)
+  const toastCss = toastRule ? toastRule[1] : ''
+  check('AF17 the notice is centred, not pinned to the bottom edge',
+    /top:\s*50%/.test(toastCss)
+    && /left:\s*50%/.test(toastCss)
+    && /transform:\s*translate\(-50%,\s*-50%\)/.test(toastCss)
+    && !/bottom:/.test(toastCss),
+    toastCss.replace(/\s+/g, ' ').slice(0, 80))
 }
 
 let failures = 0

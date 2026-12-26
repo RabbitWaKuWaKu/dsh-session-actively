@@ -52,6 +52,10 @@ window.__ModuleLoader__.load({
      */
     const PENDING_GRACE_MS = 10_000
     const SETTINGS_KEY = 'dsh-session-actively:settings:v1'
+    /** How long the "what was restored" notice stays, undo button included. */
+    const RESET_NOTICE_MS = 6_000
+    /** How long the short "your settings are back" note stays after an undo. */
+    const RESET_UNDONE_MS = 1_800
 
     /**
      * Accent hues, one value per colour scheme. The light set stays bright and
@@ -303,6 +307,100 @@ window.__ModuleLoader__.load({
       for (const listener of settingsListeners) listener()
     }
 
+    /** Compare two stored values: the two collections are compared by content. */
+    function sameSetting(left, right) {
+      if (Array.isArray(left) || Array.isArray(right)) {
+        return JSON.stringify(left) === JSON.stringify(right)
+      }
+      return left === right
+    }
+
+    /**
+     * The label that names one restored setting in the confirmation note.
+     * Preferences that describe one thing share a label, so resetting a custom
+     * date range says "time range" once instead of three times.
+     */
+    const RESET_LABELS = {
+      accent: 'settings.accent',
+      color: 'settings.color',
+      rainbow: 'settings.rainbow',
+      showPage: 'settings.locationPage',
+      showSidebarRows: 'settings.locationSidebar',
+      showIcon: 'settings.locationIcon',
+      workspaceSpinner: 'settings.locationSpinner',
+      scope: 'settings.scope',
+      showTimers: 'settings.showTimers',
+      showCompletion: 'settings.showCompletion',
+      showActions: 'settings.showActions',
+      virtualize: 'settings.virtualize',
+      showArchived: 'settings.showArchived',
+      groupByWorkspace: 'settings.groupByWorkspace',
+      groupFilter: 'settings.filters',
+      collapsedGroups: 'settings.folds',
+      range: 'range.label',
+      rangeFrom: 'range.label',
+      rangeTo: 'range.label',
+    }
+
+    /** Copy one stored value so a snapshot never shares a collection with live state. */
+    function cloneSetting(value) {
+      return Array.isArray(value) ? [...value] : value
+    }
+
+    /** Copy the live settings: a reset hands this back so it can be undone. */
+    function snapshotSettings() {
+      const snapshot = {}
+      for (const key of Object.keys(DEFAULT_SETTINGS)) snapshot[key] = cloneSetting(currentSettings[key])
+      return snapshot
+    }
+
+    /**
+     * Restore every display setting at once. This goes through the same store
+     * as a single switch, so one write reaches `localStorage` and every
+     * subscriber: the page's panel, the Settings section, the sidebar rows and
+     * the sidebar icon all follow without knowing this exists. It returns the
+     * keys that actually changed and the values from before the call, so the
+     * caller can say what it restored and offer an undo.
+     */
+    function resetSettings() {
+      const before = snapshotSettings()
+      const changed = Object.keys(DEFAULT_SETTINGS)
+        .filter((key) => !sameSetting(currentSettings[key], DEFAULT_SETTINGS[key]))
+      updateSettings({
+        ...DEFAULT_SETTINGS,
+        /* Copy the two collections so the default object never shares state
+         * with the live settings. */
+        groupFilter: [...DEFAULT_SETTINGS.groupFilter],
+        collapsedGroups: [...DEFAULT_SETTINGS.collapsedGroups],
+      })
+      return { changed, before }
+    }
+
+    /** The values an undo writes back: only the keys the reset touched. */
+    function undoneValues(before, changed) {
+      const values = {}
+      for (const key of changed) values[key] = cloneSetting(before[key])
+      return values
+    }
+
+    /** One short "what changed" sentence for the notice that follows a reset. */
+    function resetNoticeText(t, keys) {
+      const seen = new Set()
+      const labels = []
+      for (const key of keys) {
+        const labelKey = RESET_LABELS[key] || key
+        if (seen.has(labelKey)) continue
+        seen.add(labelKey)
+        labels.push(t(labelKey))
+      }
+      if (labels.length === 0) return t('settings.resetNothing')
+      const shown = labels.slice(0, 4)
+      const items = shown.join(t('settings.resetJoin'))
+      return labels.length <= 4
+        ? t('settings.resetToast', { items })
+        : t('settings.resetToastMore', { items, count: labels.length - shown.length })
+    }
+
     /* ------------------------------------------------------------------ */
     /* Text                                                                */
     /* ------------------------------------------------------------------ */
@@ -346,10 +444,6 @@ window.__ModuleLoader__.load({
       'settings.scope': '显示策略',
       'settings.scopeAll': '所有运行中会话',
       'settings.scopeLatest': '仅最近活跃的一个',
-      'settings.advanced': '高级与实验性',
-      'settings.advancedMotion': '遵循系统「减少动态效果」：呼吸与旋转都会静止。',
-      'settings.advancedFallback': '侧栏行结构不可用时自动降级为只在本页显示。',
-      'settings.advancedTech': '侧栏装饰按行的 data-row-key 匹配；重点色的呼吸周期为 3.6 秒、透明度 55%–90%。',
       'settings.list': '列表与信息',
       'settings.showTimers': '显示运行 / 等待时长',
       'settings.showCompletion': '标记刚完成 / 失败',
@@ -358,6 +452,24 @@ window.__ModuleLoader__.load({
       'settings.showArchived': '显示已归档区',
       'settings.groupByWorkspace': '按工作区分组',
       'settings.listHint': '这些都是可选增强，关掉不影响列表本身。',
+      'settings.nav': '会话活跃',
+      'settings.sectionTitle': '最近活跃的会话',
+      'settings.sectionDesc': '这里和页面里的「显示设置」是同一份偏好：在哪边改都立刻生效，并且都保存在当前浏览器。',
+      'settings.sectionNote': '设置只存在当前浏览器（localStorage），不会写进 DSH 配置文件。',
+      'settings.reset': '恢复默认',
+      'settings.resetHint': '把全部显示设置恢复到初始值；页面里的「显示设置」面板会同步变化。',
+      'settings.filters': '工作区筛选',
+      'settings.folds': '分组折叠状态',
+      'settings.resetConfirmTitle': '恢复默认设置？',
+      'settings.resetConfirmBody': '所有显示设置会回到初始值，页面、侧栏会话行和侧栏图标会立刻改变。这个操作不能撤销。',
+      'settings.resetCancel': '取消',
+      'settings.resetConfirm': '恢复默认',
+      'settings.resetToast': '已恢复：{items}',
+      'settings.resetToastMore': '已恢复：{items} 等 {count} 项',
+      'settings.resetJoin': '、',
+      'settings.resetNothing': '显示设置已经是默认值，没有需要恢复的项。',
+      'settings.resetUndo': '撤销',
+      'settings.resetUndone': '已恢复原来的设置',
       'range.label': '时间范围',
       'range.all': '全部时间',
       'range.today': '今天',
@@ -473,10 +585,6 @@ window.__ModuleLoader__.load({
       'settings.scope': 'How many',
       'settings.scopeAll': 'Every running session',
       'settings.scopeLatest': 'Only the most recently active one',
-      'settings.advanced': 'Advanced and experimental',
-      'settings.advancedMotion': 'Follows the system "reduce motion" setting: breathing and spin stop.',
-      'settings.advancedFallback': 'Falls back to this page only when the sidebar row structure is unrecognised.',
-      'settings.advancedTech': 'Sidebar decoration matches rows by data-row-key; the accent breathes over 3.6 s between 55% and 90% opacity.',
       'settings.list': 'List and info',
       'settings.showTimers': 'Show running / waiting time',
       'settings.showCompletion': 'Mark finished / failed',
@@ -485,6 +593,24 @@ window.__ModuleLoader__.load({
       'settings.showArchived': 'Show the archived section',
       'settings.groupByWorkspace': 'Group by workspace',
       'settings.listHint': 'All optional; turning one off leaves the list itself untouched.',
+      'settings.nav': 'Active sessions',
+      'settings.sectionTitle': 'Active sessions',
+      'settings.sectionDesc': 'The same preferences as the Display panel on this page: change either place and both apply at once; both save to this browser.',
+      'settings.sectionNote': 'Saved in this browser only (localStorage); nothing is written to your DSH configuration.',
+      'settings.reset': 'Reset to defaults',
+      'settings.resetHint': 'Restore every display setting to its initial value; the Display panel on the page follows at once.',
+      'settings.filters': 'Workspace filter',
+      'settings.folds': 'Collapsed groups',
+      'settings.resetConfirmTitle': 'Reset display settings?',
+      'settings.resetConfirmBody': 'Every display setting returns to its initial value; the page, the sidebar rows and the sidebar icon change at once. This cannot be undone.',
+      'settings.resetCancel': 'Cancel',
+      'settings.resetConfirm': 'Reset',
+      'settings.resetToast': 'Restored: {items}',
+      'settings.resetToastMore': 'Restored: {items} and {count} more',
+      'settings.resetJoin': ', ',
+      'settings.resetNothing': 'Every display setting already has its default value.',
+      'settings.resetUndo': 'Undo',
+      'settings.resetUndone': 'Your earlier settings are back',
       'range.label': 'Time range',
       'range.all': 'All time',
       'range.today': 'Today',
@@ -570,6 +696,39 @@ window.__ModuleLoader__.load({
     /* ------------------------------------------------------------------ */
     /* Styles (component-owned, removed with the page)                     */
     /* ------------------------------------------------------------------ */
+
+    /*
+     * The mark reacts to the row, not just to itself: the sidebar renders it
+     * inside the row's own button, so a hover on that button reaches the icon
+     * before the pointer is exactly on it. The selected row is the shell's own
+     * state, passed in as `active`, and gets a small scale plus a soft violet
+     * glow instead of a second colour. This sheet is injected on activation
+     * (not with the page) because the sidebar entry can be on screen while the
+     * page is not.
+     */
+    const BUBBLE_STYLE = `
+.${cls('bubble')} {
+  transition: transform 160ms ease;
+  transform-origin: 50% 50%;
+}
+button:hover .${cls('bubble')},
+[role='button']:hover .${cls('bubble')},
+a:hover .${cls('bubble')},
+.${cls('bubble')}:hover {
+  transform: scale(1.1);
+}
+.${cls('bubblePicked')} {
+  transform: scale(1.06);
+}
+@media (prefers-reduced-motion: reduce) {
+  .${cls('bubble')} { transition: none; }
+  button:hover .${cls('bubble')},
+  [role='button']:hover .${cls('bubble')},
+  a:hover .${cls('bubble')},
+  .${cls('bubble')}:hover,
+  .${cls('bubblePicked')} { transform: none; }
+}
+`
 
     const STYLE = `
 .${ROOT_CLASS} {
@@ -689,6 +848,172 @@ body[data-ds-dark-theme] .${ROOT_CLASS} {
 .${cls('toggle')} { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--dsw-alias-label-primary); }
 .${cls('toggle')} input { accent-color: var(--dsw-alias-brand-primary); }
 .${cls('settingsHint')} { margin: 0; max-width: 48ch; font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
+/* The Settings section renders the same form in the settings panel's own flow
+ * instead of the page's overlay. It keeps a separate root so the page layout
+ * (full-height flex, 28/32 padding, own scroll) never leaks into the pane. */
+.${cls('sectionPage')} { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
+.${cls('sectionPage')}, .${cls('sectionPage')} * { box-sizing: border-box; }
+.${cls('sectionHead')} { display: flex; flex-direction: column; gap: 6px; }
+.${cls('sectionTitle')} {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+.${cls('sectionDesc')} {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--dsw-alias-label-secondary);
+  text-wrap: pretty;
+}
+.${cls('sectionCard')} {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.${cls('sectionNote')} { margin: 0; font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
+/* Reset row at the foot of the form: one secondary action on the right, its
+ * consequence spelled out on the left. Both surfaces render this row, so the
+ * panel and the Settings page ask for the reset in the same way. */
+.${cls('resetRow')} {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+.${cls('resetHint')} {
+  margin: 0;
+  flex: 1 1 140px;
+  max-width: 46ch;
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+  text-wrap: pretty;
+}
+.${cls('resetButton')} {
+  flex: 0 0 auto;
+  padding: 5px 11px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.${cls('resetButton')}:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+.${cls('resetButton')}:focus-visible,
+.${cls('resetCancel')}:focus-visible,
+.${cls('resetGo')}:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-brand-primary));
+  outline-offset: 1px;
+}
+/* The confirmation is a viewport overlay, not an inline expansion: it must be
+ * readable even when the panel is scrolled or the settings pane is narrow. */
+.${cls('resetBackdrop')} {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 32%);
+}
+.${cls('resetCard')} {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, calc(100vw - 48px));
+  padding: 16px 18px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-overlay);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 24%), 0 2px 6px rgb(0 0 0 / 8%);
+}
+.${cls('resetTitle')} { margin: 0; font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.${cls('resetBody')} {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--dsw-alias-label-secondary);
+  text-wrap: pretty;
+}
+.${cls('resetActions')} { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.${cls('resetCancel')},
+.${cls('resetGo')} {
+  padding: 6px 14px;
+  border-radius: var(--dsw-radius-md);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.${cls('resetCancel')} {
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+}
+.${cls('resetCancel')}:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.${cls('resetGo')} {
+  border: 0;
+  background: var(--dsw-alias-brand-primary);
+  color: #fff;
+}
+.${cls('resetGo')}:hover { filter: brightness(1.08); }
+/* Short-lived confirmation of what was restored. It sits where the
+ * confirmation dialog sits — the middle of the viewport — because the eye is
+ * already there when the reset is approved, and a notice pinned to a bottom
+ * edge is easy to miss behind the composer. */
+.${cls('resetToast')} {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(520px, calc(100vw - 48px));
+  padding: 9px 9px 9px 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-overlay);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 22%), 0 2px 6px rgb(0 0 0 / 8%);
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  line-height: 18px;
+  transform: translate(-50%, -50%);
+}
+.${cls('resetToastText')} { min-width: 0; flex: 1 1 auto; text-align: left; }
+.${cls('resetUndo')} {
+  flex: 0 0 auto;
+  padding: 3px 11px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-brand-primary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.${cls('resetUndo')}:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.${cls('resetUndo')}:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-brand-primary));
+  outline-offset: 1px;
+}
 .${cls('group')} { display: flex; flex-direction: column; gap: 6px; }
 .${cls('groupTitle')} {
   margin: 2px 0 0;
@@ -729,17 +1054,6 @@ body[data-ds-dark-theme] .${ROOT_CLASS} {
 }
 .${cls('previewTitle')} { font-size: 12.5px; color: var(--dsw-alias-label-primary); }
 .${cls('previewRow')} > .${cls('pill')} { margin-left: auto; }
-.${cls('advanced')} { border-top: 1px solid var(--dsw-alias-border-l1); padding-top: 6px; }
-.${cls('advancedSummary')} { cursor: pointer; font-size: 12px; color: var(--dsw-alias-label-secondary); user-select: none; }
-.${cls('advancedList')} {
-  margin: 6px 0 0;
-  padding-left: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 11.5px;
-  color: var(--dsw-alias-label-tertiary);
-}
 .${cls('swatches')} { display: flex; flex-wrap: wrap; gap: 6px; }
 .${cls('swatch')} {
   width: 18px;
@@ -1636,6 +1950,295 @@ body[data-ds-dark-theme] .${ROOT_CLASS} {
       },
         h('rect', { x: 2, y: 3.3, width: 12, height: 7.9, rx: 3.9 }),
         h('path', { d: 'M5.3 10.4v2.9l3.1-2.9z' }))
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Display settings form                                               */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * The display settings themselves: one component, rendered both by the
+     * page's floating panel and by the Settings section, so the two surfaces
+     * cannot drift apart. Only the surrounding layout differs; every value
+     * goes through the one settings store, so a change in either place reaches
+     * the page, the sidebar rows and the sidebar icon immediately.
+     */
+    function DisplaySettingsForm(props) {
+      const t = props.t
+      const settings = props.settings
+      const scheme = props.scheme
+      /* Both surfaces can be mounted at once (the Settings panel is an overlay
+       * above the page), and native radio groups are document-wide: a shared
+       * name would let one surface clear the other's choice. */
+      const scopeName = props.scopeName || 'dsa-scope'
+
+      const [confirming, setConfirming] = useState(false)
+      /* { text, undo }: `undo` holds the values the reset replaced, or null. */
+      const [notice, setNotice] = useState(null)
+      const noticeTimer = useRef(0)
+
+      /* A notice is a courtesy, not a surface: drop its timer with the form. */
+      useEffect(() => () => {
+        if (noticeTimer.current) clearTimeout(noticeTimer.current)
+      }, [])
+
+      /** Show one notice for a while; a newer notice always wins. */
+      const showNotice = (next, ms) => {
+        setNotice(next)
+        if (noticeTimer.current) clearTimeout(noticeTimer.current)
+        noticeTimer.current = setTimeout(() => {
+          noticeTimer.current = 0
+          setNotice(null)
+        }, ms)
+      }
+
+      /* Escape dismisses the confirmation exactly like pressing Cancel. The
+       * listener runs in the capture phase and stops the event, so the page's
+       * own Escape handlers (panel, filters, row menu) stay closed instead of
+       * collapsing three surfaces for one key press. */
+      useEffect(() => {
+        if (!confirming || typeof window === 'undefined') return undefined
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') return
+          event.preventDefault()
+          event.stopPropagation()
+          setConfirming(false)
+        }
+        /* Window capture runs before the shell's own dialog handlers, so one
+         * Escape closes the confirmation and leaves the settings panel open. */
+        window.addEventListener('keydown', onKeyDown, true)
+        return () => window.removeEventListener('keydown', onKeyDown, true)
+      }, [confirming])
+
+      /* The reset goes through the shared store; this only reports what it did. */
+      const resetNow = () => {
+        const { changed, before } = resetSettings()
+        setConfirming(false)
+        /* Nothing changed means nothing to undo, so the notice stays a report. */
+        const undo = changed.length > 0 ? undoneValues(before, changed) : null
+        showNotice({ text: resetNoticeText(t, changed), undo }, RESET_NOTICE_MS)
+      }
+
+      /**
+       * Put back exactly the values the reset replaced. Writing through the same
+       * store means both surfaces recover together, and the undo is itself
+       * just another settings change.
+       */
+      const undoReset = () => {
+        if (!notice || !notice.undo) return
+        updateSettings(notice.undo)
+        showNotice({ text: t('settings.resetUndone'), undo: null }, RESET_UNDONE_MS)
+      }
+
+      /* Live preview: these switches are pure decoration, so show the result
+       * instead of explaining it. */
+      const previewRow = h('div', {
+        className: cls('previewRow')
+          + (settings.accent === true ? ' ' + cls('isAccented') : '')
+          + (settings.rainbow === true ? ' ' + cls('rainbowRing') : ''),
+        style: settings.accent === true ? { '--accent-from': accentHex(settings.color, scheme) } : undefined,
+      },
+        settings.accent === true
+          ? h('span', { className: cls('signal') + ' ' + cls('breathing'), 'aria-hidden': 'true' })
+          : null,
+        h('span', { className: cls('previewTitle') }, t('settings.previewTitle')),
+        h('span', {
+          className: cls('pill') + (settings.accent === true || settings.rainbow === true ? ' ' + cls('isAccented') : ''),
+        }, t('status.running')))
+
+      return h(React.Fragment, null,
+        h('div', { className: cls('preview') },
+          h('span', { className: cls('previewHead') }, t('settings.preview')),
+          previewRow),
+
+        h('div', { className: cls('group') },
+          h('h3', { className: cls('groupTitle') }, t('settings.style')),
+          h('label', { className: cls('toggle') },
+            h('input', {
+              type: 'checkbox',
+              checked: settings.accent === true,
+              onChange: (event) => updateSettings({ accent: event.target.checked }),
+            }),
+            h('span', null, t('settings.accent'))),
+          h('div', { className: cls('indent') },
+            h('div', { className: cls('swatches'), role: 'group', 'aria-label': t('settings.color') },
+              ACCENTS.map((accent) => h('button', {
+                key: accent.id,
+                type: 'button',
+                className: cls('swatch') + (settings.color === accent.id ? ' ' + cls('swatchOn') : ''),
+                style: { '--swatch-color': accentHex(accent.id, scheme) },
+                title: t('color.' + accent.id),
+                'aria-label': t('color.' + accent.id),
+                'aria-pressed': settings.color === accent.id,
+                disabled: settings.accent !== true,
+                onClick: () => updateSettings({ color: accent.id }),
+              })),
+            h('span', { className: cls('colorName') }, t('color.' + settings.color)))),
+          h('p', { className: cls('settingsHint') }, t('settings.accentHint')),
+          h('label', { className: cls('toggle') },
+            h('input', {
+              type: 'checkbox',
+              checked: settings.rainbow === true,
+              onChange: (event) => updateSettings({ rainbow: event.target.checked }),
+            }),
+            h('span', null, t('settings.rainbow'))),
+          h('p', { className: cls('settingsHint') }, t('settings.rainbowHint')),
+          settings.accent === true && settings.rainbow === true
+            ? h('p', { className: cls('settingsHint') + ' ' + cls('overlapNote') }, t('settings.overlap'))
+            : null),
+
+        h('div', { className: cls('group') },
+          h('h3', { className: cls('groupTitle') }, t('settings.locations')),
+          h('label', { className: cls('toggle') },
+            h('input', {
+              type: 'checkbox',
+              checked: settings.showPage !== false,
+              onChange: (event) => updateSettings({ showPage: event.target.checked }),
+            }),
+            h('span', null, t('settings.locationPage'))),
+          h('label', { className: cls('toggle') },
+            h('input', {
+              type: 'checkbox',
+              checked: settings.showSidebarRows !== false,
+              onChange: (event) => updateSettings({ showSidebarRows: event.target.checked }),
+            }),
+            h('span', null, t('settings.locationSidebar'))),
+          h('label', { className: cls('toggle') },
+            h('input', {
+              type: 'checkbox',
+              checked: settings.showIcon !== false,
+              onChange: (event) => updateSettings({ showIcon: event.target.checked }),
+            }),
+            h('span', null, t('settings.locationIcon'))),
+          h('label', { className: cls('toggle') },
+            h('input', {
+              type: 'checkbox',
+              checked: settings.workspaceSpinner !== false,
+              onChange: (event) => updateSettings({ workspaceSpinner: event.target.checked }),
+            }),
+            h('span', null, t('settings.locationSpinner')))),
+
+        h('div', { className: cls('group') },
+          h('h3', { className: cls('groupTitle') }, t('settings.scope')),
+          h('label', { className: cls('toggle') },
+            h('input', {
+              type: 'radio',
+              name: scopeName,
+              checked: settings.scope !== 'latest',
+              onChange: () => updateSettings({ scope: 'all' }),
+            }),
+            h('span', null, t('settings.scopeAll'))),
+          h('label', { className: cls('toggle') },
+            h('input', {
+              type: 'radio',
+              name: scopeName,
+              checked: settings.scope === 'latest',
+              onChange: () => updateSettings({ scope: 'latest' }),
+            }),
+            h('span', null, t('settings.scopeLatest')))),
+
+        h('div', { className: cls('group') },
+          h('h3', { className: cls('groupTitle') }, t('settings.list')),
+          h('label', { className: cls('toggle') },
+            h('input', {
+              type: 'checkbox',
+              checked: settings.showTimers !== false,
+              onChange: (event) => updateSettings({ showTimers: event.target.checked }),
+            }),
+            h('span', null, t('settings.showTimers'))),
+          h('label', { className: cls('toggle') },
+            h('input', {
+              type: 'checkbox',
+              checked: settings.showCompletion !== false,
+              onChange: (event) => updateSettings({ showCompletion: event.target.checked }),
+            }),
+            h('span', null, t('settings.showCompletion'))),
+          h('label', { className: cls('toggle') },
+            h('input', {
+              type: 'checkbox',
+              checked: settings.showActions !== false,
+              onChange: (event) => updateSettings({ showActions: event.target.checked }),
+            }),
+            h('span', null, t('settings.showActions'))),
+          h('label', { className: cls('toggle') },
+            h('input', {
+              type: 'checkbox',
+              checked: settings.virtualize === true,
+              onChange: (event) => updateSettings({ virtualize: event.target.checked }),
+            }),
+            h('span', null, t('settings.virtualize'))),
+          h('label', { className: cls('toggle') },
+            h('input', {
+              type: 'checkbox',
+              checked: settings.showArchived === true,
+              onChange: (event) => updateSettings({ showArchived: event.target.checked }),
+            }),
+            h('span', null, t('settings.showArchived'))),
+          h('label', { className: cls('toggle') },
+            h('input', {
+              type: 'checkbox',
+              checked: settings.groupByWorkspace === true,
+              onChange: (event) => updateSettings({ groupByWorkspace: event.target.checked }),
+            }),
+            h('span', null, t('settings.groupByWorkspace'))),
+          h('p', { className: cls('settingsHint') }, t('settings.listHint'))),
+
+        /* One reset row on both surfaces: the trigger says what it does, and
+         * the confirmation states the consequence before anything changes. */
+        h('div', { className: cls('resetRow') },
+          h('p', { className: cls('resetHint') }, t('settings.resetHint')),
+          h('button', {
+            type: 'button',
+            className: cls('resetButton'),
+            onClick: () => setConfirming(true),
+          }, t('settings.reset'))),
+
+        confirming
+          ? h('div', {
+            className: cls('resetBackdrop'),
+            /* A press on the backdrop cancels; a press inside the card must not. */
+            onClick: (event) => {
+              if (event.currentTarget === event.target) setConfirming(false)
+            },
+          },
+            h('div', {
+              className: cls('resetCard'),
+              role: 'dialog',
+              'aria-modal': 'true',
+              'aria-label': t('settings.resetConfirmTitle'),
+            },
+              h('p', { className: cls('resetTitle') }, t('settings.resetConfirmTitle')),
+              h('p', { className: cls('resetBody') }, t('settings.resetConfirmBody')),
+              h('div', { className: cls('resetActions') },
+                h('button', {
+                  type: 'button',
+                  className: cls('resetCancel'),
+                  autoFocus: true,
+                  onClick: () => setConfirming(false),
+                }, t('settings.resetCancel')),
+                h('button', {
+                  type: 'button',
+                  className: cls('resetGo'),
+                  onClick: resetNow,
+                }, t('settings.resetConfirm')))))
+          : null,
+
+        notice
+          ? h('div', { className: cls('resetToast') },
+            h('span', {
+              className: cls('resetToastText'),
+              role: 'status',
+              'aria-live': 'polite',
+            }, notice.text),
+            /* Offered only when the reset changed something worth putting back. */
+            notice.undo
+              ? h('button', {
+                type: 'button',
+                className: cls('resetUndo'),
+                onClick: undoReset,
+              }, t('settings.resetUndo'))
+              : null)
+          : null)
     }
 
     /* ------------------------------------------------------------------ */
@@ -2547,22 +3150,6 @@ body[data-ds-dark-theme] .${ROOT_CLASS} {
             h('p', { className: cls('emptyHint') },
               searchIssue === 'unavailable' ? t('search.contentUnavailable') : t('search.emptyHint'))))
 
-      /* Live preview: the settings page is pure decoration, so show the result
-       * instead of explaining it. */
-      const previewRow = h('div', {
-        className: cls('previewRow')
-          + (settings.accent === true ? ' ' + cls('isAccented') : '')
-          + (settings.rainbow === true ? ' ' + cls('rainbowRing') : ''),
-        style: settings.accent === true ? { '--accent-from': accentColor } : undefined,
-      },
-        settings.accent === true
-          ? h('span', { className: cls('signal') + ' ' + cls('breathing'), 'aria-hidden': 'true' })
-          : null,
-        h('span', { className: cls('previewTitle') }, t('settings.previewTitle')),
-        h('span', {
-          className: cls('pill') + (settings.accent === true || settings.rainbow === true ? ' ' + cls('isAccented') : ''),
-        }, t('status.running')))
-
       return h('section', {
         className: ROOT_CLASS,
         'data-dsh-session-actively': '',
@@ -2616,148 +3203,7 @@ body[data-ds-dark-theme] .${ROOT_CLASS} {
           },
             h('summary', { className: cls('settingsSummary') }, h(GearIcon), h('span', null, t('settings.title'))),
             h('div', { className: cls('settingsBody') },
-              h('div', { className: cls('preview') },
-                h('span', { className: cls('previewHead') }, t('settings.preview')),
-                previewRow),
-
-              h('div', { className: cls('group') },
-                h('h3', { className: cls('groupTitle') }, t('settings.style')),
-                h('label', { className: cls('toggle') },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: settings.accent === true,
-                    onChange: (event) => updateSettings({ accent: event.target.checked }),
-                  }),
-                  h('span', null, t('settings.accent'))),
-                h('div', { className: cls('indent') },
-                  h('div', { className: cls('swatches'), role: 'group', 'aria-label': t('settings.color') },
-                    ACCENTS.map((accent) => h('button', {
-                      key: accent.id,
-                      type: 'button',
-                      className: cls('swatch') + (settings.color === accent.id ? ' ' + cls('swatchOn') : ''),
-                      style: { '--swatch-color': accentHex(accent.id, scheme) },
-                      title: t('color.' + accent.id),
-                      'aria-label': t('color.' + accent.id),
-                      'aria-pressed': settings.color === accent.id,
-                      disabled: settings.accent !== true,
-                      onClick: () => updateSettings({ color: accent.id }),
-                    })),
-                  h('span', { className: cls('colorName') }, t('color.' + settings.color)))),
-                h('p', { className: cls('settingsHint') }, t('settings.accentHint')),
-                h('label', { className: cls('toggle') },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: settings.rainbow === true,
-                    onChange: (event) => updateSettings({ rainbow: event.target.checked }),
-                  }),
-                  h('span', null, t('settings.rainbow'))),
-                h('p', { className: cls('settingsHint') }, t('settings.rainbowHint')),
-                settings.accent === true && settings.rainbow === true
-                  ? h('p', { className: cls('settingsHint') + ' ' + cls('overlapNote') }, t('settings.overlap'))
-                  : null),
-
-              h('div', { className: cls('group') },
-                h('h3', { className: cls('groupTitle') }, t('settings.locations')),
-                h('label', { className: cls('toggle') },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: settings.showPage !== false,
-                    onChange: (event) => updateSettings({ showPage: event.target.checked }),
-                  }),
-                  h('span', null, t('settings.locationPage'))),
-                h('label', { className: cls('toggle') },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: settings.showSidebarRows !== false,
-                    onChange: (event) => updateSettings({ showSidebarRows: event.target.checked }),
-                  }),
-                  h('span', null, t('settings.locationSidebar'))),
-                h('label', { className: cls('toggle') },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: settings.showIcon !== false,
-                    onChange: (event) => updateSettings({ showIcon: event.target.checked }),
-                  }),
-                  h('span', null, t('settings.locationIcon'))),
-                h('label', { className: cls('toggle') },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: settings.workspaceSpinner !== false,
-                    onChange: (event) => updateSettings({ workspaceSpinner: event.target.checked }),
-                  }),
-                  h('span', null, t('settings.locationSpinner')))),
-
-              h('div', { className: cls('group') },
-                h('h3', { className: cls('groupTitle') }, t('settings.scope')),
-                h('label', { className: cls('toggle') },
-                  h('input', {
-                    type: 'radio',
-                    name: 'dsa-scope',
-                    checked: settings.scope !== 'latest',
-                    onChange: () => updateSettings({ scope: 'all' }),
-                  }),
-                  h('span', null, t('settings.scopeAll'))),
-                h('label', { className: cls('toggle') },
-                  h('input', {
-                    type: 'radio',
-                    name: 'dsa-scope',
-                    checked: settings.scope === 'latest',
-                    onChange: () => updateSettings({ scope: 'latest' }),
-                  }),
-                  h('span', null, t('settings.scopeLatest')))),
-
-              h('div', { className: cls('group') },
-                h('h3', { className: cls('groupTitle') }, t('settings.list')),
-                h('label', { className: cls('toggle') },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: settings.showTimers !== false,
-                    onChange: (event) => updateSettings({ showTimers: event.target.checked }),
-                  }),
-                  h('span', null, t('settings.showTimers'))),
-                h('label', { className: cls('toggle') },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: settings.showCompletion !== false,
-                    onChange: (event) => updateSettings({ showCompletion: event.target.checked }),
-                  }),
-                  h('span', null, t('settings.showCompletion'))),
-                h('label', { className: cls('toggle') },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: settings.showActions !== false,
-                    onChange: (event) => updateSettings({ showActions: event.target.checked }),
-                  }),
-                  h('span', null, t('settings.showActions'))),
-                h('label', { className: cls('toggle') },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: settings.virtualize === true,
-                    onChange: (event) => updateSettings({ virtualize: event.target.checked }),
-                  }),
-                  h('span', null, t('settings.virtualize'))),
-                h('label', { className: cls('toggle') },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: settings.showArchived === true,
-                    onChange: (event) => updateSettings({ showArchived: event.target.checked }),
-                  }),
-                  h('span', null, t('settings.showArchived'))),
-                h('label', { className: cls('toggle') },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: settings.groupByWorkspace === true,
-                    onChange: (event) => updateSettings({ groupByWorkspace: event.target.checked }),
-                  }),
-                  h('span', null, t('settings.groupByWorkspace'))),
-                h('p', { className: cls('settingsHint') }, t('settings.listHint'))),
-
-              h('details', { className: cls('advanced') },
-                h('summary', { className: cls('advancedSummary') }, t('settings.advanced')),
-                h('ul', { className: cls('advancedList') },
-                  h('li', null, t('settings.advancedMotion')),
-                  h('li', null, t('settings.advancedFallback')),
-                  h('li', null, t('settings.advancedTech'))))))),
+              h(DisplaySettingsForm, { t, settings, scheme })))),
         filterBar,
         pending
           ? stalled
@@ -2781,10 +3227,94 @@ body[data-ds-dark-theme] .${ROOT_CLASS} {
     /* Sidebar glyph                                                       */
     /* ------------------------------------------------------------------ */
 
-    /** The sidebar entry glyph: a panel with list rows and a live dot. */
+    /**
+     * The plugin's own mark: a lavender speech bubble with three eyes, a soft
+     * highlight and a blush, drawn in a 32-unit box so the shell can hand it any
+     * size. It is the same shape in the sidebar and in the Settings navigation,
+     * which is why the two entries read as one plugin.
+     */
+    let bubbleSeq = 0
+    /** The smallest size at which the three eyes and the badge stay apart. */
+    const BUBBLE_MIN_SIZE = 24
+    function BubbleGlyph(props) {
+      const size = props && typeof props.size === 'number' ? props.size : BUBBLE_MIN_SIZE
+      const scheme = props && props.scheme
+      const badge = props && props.badge === true
+      const picked = props && props.picked === true
+      /* SVG ids are document-wide and a page can hold the sidebar entry and the
+       * Settings row at once, so each instance names its own gradient. */
+      const [gradientId] = useState(() => {
+        bubbleSeq += 1
+        return 'dsa-bubble-' + bubbleSeq
+      })
+      /* A near-black outline keeps the bubble crisp on a light surface; on a
+       * dark one it would read as dirt, so the outline flips with the theme. */
+      const outline = scheme === 'dark' ? '#E2E8F0' : '#1E293B'
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 32 32',
+        className: cls('bubble') + (picked ? ' ' + cls('bubblePicked') : ''),
+        'aria-hidden': 'true',
+        focusable: 'false',
+      },
+        h('defs', null,
+          h('linearGradient', {
+            id: gradientId,
+            x1: 4,
+            y1: 4,
+            x2: 26,
+            y2: 28,
+            gradientUnits: 'userSpaceOnUse',
+          },
+            h('stop', { offset: 0, stopColor: '#E0C3FC' }),
+            h('stop', { offset: 0.55, stopColor: '#B794F4' }),
+            h('stop', { offset: 1, stopColor: '#7C3AED' }))),
+        /* The bubble: rounded body with the tail pointing left. */
+        h('path', {
+          d: 'M16 4.5c6 0 10.5 4 10.5 9.1 0 5.1-4.5 9.1-10.5 9.1-1.3 0-2.6-.2-3.8-.5l-5.1 2.8 1.2-4.1c-1.8-1.7-2.8-4.2-2.8-7.3 0-5.1 4.5-9.1 10.5-9.1z',
+          fill: 'url(#' + gradientId + ')',
+          stroke: outline,
+          strokeWidth: 2,
+          strokeLinejoin: 'round',
+        }),
+        /* A highlight along the upper-left rim, so the gradient reads as a
+         * rounded surface instead of a flat fill. */
+        h('path', {
+          d: 'M10.5 9.6c1.6-1.7 4.1-2.5 6.8-2.2',
+          fill: 'none',
+          stroke: '#fff',
+          strokeWidth: 2,
+          strokeLinecap: 'round',
+          opacity: 0.78,
+        }),
+        h('circle', { cx: 11.5, cy: 15.2, r: 1.7, fill: '#fff' }),
+        h('circle', { cx: 16, cy: 15.2, r: 1.7, fill: '#fff' }),
+        h('circle', { cx: 20.5, cy: 15.2, r: 1.7, fill: '#fff' }),
+        h('ellipse', { cx: 8.6, cy: 17.4, rx: 1.6, ry: 1, fill: '#F472B6', opacity: 0.7 }),
+        h('ellipse', { cx: 23.4, cy: 17.4, rx: 1.6, ry: 1, fill: '#F472B6', opacity: 0.7 }),
+        /* The live badge sits on the top-right corner and only appears while a
+         * session is running; the class is a hook for the checks, not a style. */
+        badge
+          ? h('g', { className: cls('liveBadge') },
+            h('circle', { cx: 25, cy: 7, r: 4.2, fill: '#34D399', stroke: '#fff', strokeWidth: 2 }),
+            h('circle', { cx: 25, cy: 7, r: 1.5, fill: '#fff' }))
+          : null)
+    }
+
+    /**
+     * The sidebar entry glyph. The live badge is the sidebar's only "something
+     * is running" signal, so it keeps the rules the old dot had: the accent
+     * switch, the icon location switch, and at least one visible running
+     * session, which also means an archived running session never lights it.
+     */
     function RunningSessionsIcon(props) {
       const ctx = props && props.ctx
-      const size = props && typeof props.size === 'number' ? props.size : 20
+      const requested = props && typeof props.size === 'number' ? props.size : BUBBLE_MIN_SIZE
+      /* The shell asks for 20 px, which squeezes this mark: at 24 the eyes and
+       * the badge stay apart and the icon matches the weight of the line glyphs
+       * beside it. A larger request is honoured as-is. */
+      const size = Math.max(requested, BUBBLE_MIN_SIZE)
       const sessions = useStore((ctx && ctx.sessions && ctx.sessions.list) || NO_STORE)
       const workspaces = useStore((ctx && ctx.workspaces && ctx.workspaces.list) || NO_STORE)
       const settings = useStore(settingsStore)
@@ -2792,35 +3322,52 @@ body[data-ds-dark-theme] .${ROOT_CLASS} {
         ? new Set(workspaces.archivedSessionIds)
         : undefined
       const running = countRunning(sessions, archived)
-      const accent = settings.accent === true && settings.showIcon !== false && running > 0
+      const badge = settings.accent === true && settings.showIcon !== false && running > 0
       const scheme = useStore(schemeStore)
-      const accentColor = accentHex(settings.color, scheme)
-      return h('svg', {
-        width: size,
-        height: size,
-        viewBox: '0 0 20 20',
-        fill: 'none',
-        stroke: 'currentColor',
-        strokeWidth: 1.6,
-        strokeLinecap: 'round',
-        strokeLinejoin: 'round',
-        'aria-hidden': 'true',
-        focusable: 'false',
+      /* `active` is the shell's own "this panel is selected" flag. */
+      const picked = props && props.active === true
+      return h(BubbleGlyph, { size, scheme, badge, picked })
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Settings section                                                    */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * This plugin's row in the shell's Settings navigation: the same bubble,
+     * without the live badge. That list asks for a bare glyph and passes its own
+     * size, and a settings row must not change as sessions come and go.
+     */
+    function SettingsIcon(props) {
+      const size = props && typeof props.size === 'number' ? props.size : 20
+      const scheme = useStore(schemeStore)
+      return h(BubbleGlyph, { size, scheme })
+    }
+
+    /**
+     * This plugin's page in the shell's Settings panel. It renders the very
+     * same form as the page's own Display panel, through the one settings
+     * store, so a change made here reaches the page and the sidebar rows at
+     * once and neither surface can offer a switch the other lacks.
+     */
+    function SettingsSection(props) {
+      const t = props.t
+      const settings = useStore(settingsStore)
+      const scheme = useStore(schemeStore)
+      return h('section', {
+        className: cls('sectionPage'),
+        'data-dsh-session-actively': 'settings',
+        'aria-label': t('settings.sectionTitle'),
       },
-        h('rect', { x: 2.75, y: 3.75, width: 14.5, height: 12.5, rx: 3.25 }),
-        h('path', { d: 'M6.25 8.25h7.5' }),
-        h('path', { d: 'M6.25 11.5h4' }),
-        h('circle', { cx: 13.4, cy: 11.5, r: 1.15, fill: 'currentColor', stroke: 'none' }),
-        accent
-          ? h('circle', {
-            cx: 15.7,
-            cy: 4.3,
-            r: 2.7,
-            fill: accentColor,
-            stroke: 'none',
-          })
-          : null,
-      )
+        h('style', null, STYLE),
+        h('header', { className: cls('sectionHead') },
+          h('h1', { className: cls('sectionTitle') }, t('settings.sectionTitle')),
+          h('p', { className: cls('sectionDesc') }, t('settings.sectionDesc'))),
+        h('div', { className: cls('sectionCard') },
+          /* The form owns the reset row, its confirmation and its notice, so the
+           * page panel and this page behave identically. */
+          h(DisplaySettingsForm, { t, settings, scheme, scopeName: 'dsa-scope-section' })),
+        h('p', { className: cls('sectionNote') }, t('settings.sectionNote')))
     }
 
     /* ------------------------------------------------------------------ */
@@ -2851,6 +3398,26 @@ body[data-ds-dark-theme] .${ROOT_CLASS} {
         window.addEventListener('storage', onStorage)
         return () => window.removeEventListener('storage', onStorage)
       }, 'dsh-session-actively: settings')
+
+      /* The mark lives in the sidebar, which can be on screen while the page is
+       * not, so its hover and selected styles ship with the plugin rather than
+       * with the page. */
+      ctx.effect(() => {
+        if (typeof document === 'undefined' || !document.head) return () => {}
+        const styleId = 'dsh-session-actively-bubble-style'
+        let sheet = document.getElementById(styleId)
+        const created = !sheet
+        if (!sheet) {
+          sheet = document.createElement('style')
+          sheet.id = styleId
+          document.head.appendChild(sheet)
+        }
+        sheet.textContent = BUBBLE_STYLE
+        return () => {
+          /* Leave a sheet that was already there untouched. */
+          if (created) sheet.remove()
+        }
+      }, 'dsh-session-actively: bubble style')
 
       /* Decorate the native sidebar rows. Those rows expose
        * data-row-key="session:<id>" / "workspace:<id>"; this is a best-effort
@@ -3102,6 +3669,24 @@ body[data-ds-dark-theme] .${ROOT_CLASS} {
         locale: NS,
         label: () => t('panel'),
       }, Icon))
+
+      /* The same display settings under the shell's own Settings panel. The
+       * shell renders one page per `settings.section` entry and addresses the
+       * navigation glyph by that entry's id, so both registrations share NS.
+       * A section id of our own adds a page beside the shipped ones; the row's
+       * label is projected lazily, so it follows the locale. */
+      ctx.slots.inject('settings.section', () => ctx.slots.register({
+        name: 'settings.section',
+        id: NS,
+        order: 130,
+        locale: NS,
+        label: () => t('settings.nav'),
+      }, () => h(SettingsSection, { t })))
+
+      ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
+        name: 'settings.section.icon',
+        id: NS,
+      }, SettingsIcon))
     }
 
     return { inject, apply }

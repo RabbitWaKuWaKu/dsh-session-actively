@@ -4,6 +4,46 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.4.2] - 2026-12-26
+
+### Added
+
+- The display settings are also available under **More → Settings**, as an
+  **Active sessions** page with its own navigation glyph. It renders the same
+  form the page's Display panel shows, and both surfaces read and write the one
+  browser-local store, so a switch changed in either place reaches the page, the
+  sidebar session rows and the sidebar icon at once.
+- Both surfaces end with **Reset to defaults**, which restores every display
+  setting through the same store as a single switch, so the page's panel, the
+  sidebar rows and the sidebar icon follow immediately. It asks for
+  confirmation first, and a short notice then names the preferences it
+  restored, with an **Undo** button that writes the previous values back while
+  the notice is on screen. The notice appears in the middle of the viewport,
+  where the confirmation was, rather than along the bottom edge behind the
+  composer. Cancel or Escape leaves every setting untouched.
+
+### Changed
+
+- The form is now one component shared by the page and the Settings section, so
+  the two surfaces cannot offer different switches.
+- The sidebar entry and the Settings row now wear the plugin's own mark: a
+  lavender gradient speech bubble with three eyes, a rim highlight and a blush,
+  outlined in a colour that follows the theme. The green live badge on its
+  corner replaces the old dot and keeps the old rules — it appears only while a
+  visible running session exists, and the accent and icon-location switches
+  still turn it off.
+- The mark is 24 px in the sidebar (the shell asks for 20, which squeezed the
+  three eyes together), it scales up slightly on hover and on the selected row,
+  and the bundle's own `icon.svg` now carries the same bubble so the plugin
+  detail page matches the entry.
+
+### Removed
+
+- The collapsible **Advanced and experimental** notes at the foot of the form.
+  Every switch above it already says what it does, so the form ends with the
+  reset row; the implementation notes (the `data-row-key` matching and the
+  3.6 s breathing cycle) stay in the README instead.
+
 ## [1.4.1] - 2026-12-24
 
 ### Changed

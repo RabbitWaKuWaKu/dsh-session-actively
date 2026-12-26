@@ -25,8 +25,9 @@ English | [简体中文](README_zh.md)
 - **Clean lists.** Draft sessions (never sent a message), archived sessions, subagent children and side conversations stay out, matching the sidebar's own session navigation.
 - **No dead-end loading.** If the session list is still not ready after ten seconds, the page stops implying "just a moment", says the connection may be down, and offers **Retry** (`ctx.sessions.refresh`); it clears itself as soon as the list arrives.
 - **Search titles and content.** The field filters by session title and, when the Host session index is available, by message content. Results are sorted by last activity and content matches show a short snippet. A phrase longer than the Host's 500-character ceiling is shortened before it is sent, a rejected query is named as such, and when the Host truncates the content hits the list says so. Press `/` to focus and `Esc` to clear.
-- **Optional running accent.** Turn on a quiet accent for running sessions and pick one of six bright colors (sky blue, coral pink, lime green, apricot, lavender, Tiffany teal). Each hue carries a light and a dark value that follows the theme. It reads as a dot beside the title, breathing between 55% and 90% opacity over 3.6 s, plus a tinted row fill that breathes with it (the fill steps aside while a row is hovered or selected, so the host's own highlight stays clean), and the same colour on the sidebar icon. The choice is stored in this browser.
-- **One Display panel, three questions.** The settings popover is grouped instead of flat: a live preview row at the top, then **Running style** (accent and outline as two independent layers, with the palette and the current colour name), **Where it shows** (this page, sidebar rows, sidebar icon, the spinner after workspace names), **How many** (every running session or only the most recently active one), and a collapsed **Advanced and experimental** section that keeps the implementation notes out of the main copy. Older saved settings are migrated on read.
+- **Optional running accent.** Turn on a quiet accent for running sessions and pick one of six bright colors (sky blue, coral pink, lime green, apricot, lavender, Tiffany teal). Each hue carries a light and a dark value that follows the theme. It reads as a dot beside the title, breathing between 55% and 90% opacity over 3.6 s, plus a tinted row fill that breathes with it (the fill steps aside while a row is hovered or selected, so the host's own highlight stays clean). The sidebar entry keeps its own lavender bubble instead: this switch only decides whether that bubble shows its green live badge. The choice is stored in this browser.
+- **One Display panel, four questions.** The settings popover is grouped instead of flat: a live preview row at the top, then **Running style** (accent and outline as two independent layers, with the palette and the current colour name), **Where it shows** (this page, sidebar rows, sidebar icon, the spinner after workspace names), **How many** (every running session or only the most recently active one), and **List and info** (running / waiting time, finished / failed marks, inline row actions, virtual scroll for long lists, the archived section, grouping by workspace). Older saved settings are migrated on read.
+- **The same form under Settings, with a reset.** That form also appears as the **Active sessions** page under **More → Settings**, with its own navigation glyph. Both surfaces read and write the one browser-local store, so a switch changed in either place reaches the page, the sidebar session rows and the sidebar entry at once. Both end with **Reset to defaults**: it asks for confirmation first, puts every display setting back to its initial value in one step, names what it restored, and offers **Undo** for a few seconds.
 - **Time range filter.** A chip row sits in the **Recently active** section header — all time, today, the last 3 days, the last 7 days, or a custom pair of dates — so the filter is visibly scoped to that list (running sessions never hide). The active chip is highlighted, the count reads "Last 7 days · 18", a **Clear filter** button appears, and choosing **Custom…** expands the two date fields in place. The list stays sorted by last activity.
 - **Run timers (optional).** The status pill of a running session grows a short elapsed time ("Running · 12 min"), and a blocked row reports how long it has been waiting. The start is client-observed, because the snapshot has no start timestamp; spans under a minute are left out.
 - **Just finished / failed (optional).** When the Client's `uiSession.sessionStatus` store reports `completionUnread` or `completionFailed`, the row carries a small chip. Turn it off in Display and the chips disappear.
@@ -54,16 +55,15 @@ The package ships prebuilt client code, so no build step runs on install.
 
 ## Usage
 
-After enabling, the left sidebar gets an entry **Recently active** (a list glyph with a green live dot).
+After enabling, the left sidebar gets an entry **Recently active**, marked with a lavender speech-bubble glyph that carries a green live badge while a session is running. The mark is 24 px, so its three eyes stay apart at the sidebar's size, and it grows slightly on hover and on the selected row.
 
 - Top section **Running**: sessions currently running a turn.
 - Bottom section **Recently active**: everything else, newest activity first.
 - Click any row to switch to that session; the app navigates to it as if you picked it in the sidebar.
 - Use the search box (or press `/`) to filter by title and content; clear it with `Esc` or the × button.
-- Open **Display** to toggle the running accent and pick a color. The setting is local to this browser and applies immediately to the page, the workspace session rows, and the sidebar icon.
-- The same panel has a separate **experimental** switch that marks the sidebar's own session rows; it only does anything while the accent is on.
-- A third switch, **rainbow outline**, turns the running-row outline into a slow multi-colour ring.
-- A fourth switch, **spinner after workspace names**, controls the small rainbow ring in the sidebar.
+- Open **Display** to switch each decoration on its own: **Running style** (accent, colour, rainbow outline), **Where it shows** (rows on this page, sidebar session rows, sidebar icon, the spinner after workspace names), **How many** (every running session or only the most recently active one), and **List and info** (running / waiting time, finished / failed marks, inline row actions, virtual scroll for long lists, the archived section, grouping by workspace). The settings live in this browser and apply immediately.
+- The same display settings also appear under **More → Settings** as the **Active sessions** page. It is one shared set of preferences: a change there and a change in the page's Display panel apply to both places at once.
+- Both that page and the page's own Display panel offer **Reset to defaults**: it asks for confirmation, then puts every display setting back to its initial value in one step, and a short notice names what was restored. That notice carries an **Undo** button for a few seconds, which puts the previous values back.
 - When more than 20 sessions are in the recent list, use **Show all N** below it.
 
 ## Data and privacy
@@ -105,7 +105,7 @@ This is a client-only bundle with no Host half. It reads the Client snapshots ab
 
 ```sh
 npm run check          # validates locale key parity, manifest files and client registration
-npm run check:render   # mounts the page headlessly and asserts row filtering and the pending notice
+  npm run check:render   # mounts the page and the Settings section headlessly: row filtering, the loading notice, the reset flow and the mark's states
 ```
 
 The client half is plain browser code loaded through DSH's `window.__ModuleLoader__`; it requires no bundler. A local directory can be linked into a profile for development, and the Client module system reloads an edited `client.js` through DSH's HMR transport.
