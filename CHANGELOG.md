@@ -4,6 +4,16 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.4.3] - 2026-12-26
+
+### Changed
+
+- Releases publish themselves. A push to `main` now runs the `publish` workflow,
+  which checks the declared version against npm and, when that version is new,
+  publishes it with npm Trusted Publishing (OpenID Connect). The repository holds
+  no npm token and no secret, and a push that did not bump `package.json` is a
+  green no-op instead of a failed run.
+
 ## [1.4.2] - 2026-12-26
 
 ### Added
