@@ -1,0 +1,68 @@
+name: publish
+
+# Publishes to npm whenever main moves, so a merge is the release.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One release at a time; a queued push waits instead of racing.
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # npm exchanges this OIDC token for a short-lived publish credential, so
+      # the job needs no npm token or secret at all.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # npm 11.5.1 or newer is required for OIDC publishing; the Node 24 line
+      # ships it. The package itself still declares Node >= 22.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Manifest, locales and screenshots
+        run: node scripts/check.mjs
+
+      - name: Headless render and source assertions
+        run: node scripts/render-check.mjs
+
+      - name: Read the manifest
+        id: pkg
+        run: |
+          NAME=$(node -e 'console.log(require("./package.json").name)')
+          VERSION=$(node -e 'console.log(require("./package.json").version)')
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Publishing $NAME@$VERSION if it is new" >> "$GITHUB_STEP_SUMMARY"
+
+      # npm refuses to overwrite a version, so a push that did not bump
+      # package.json is a no-op instead of a red build.
+      - name: Is this version already on npm?
+        id: guard
+        env:
+          PKG_NAME: ${{ steps.pkg.outputs.name }}
+          PKG_VERSION: ${{ steps.pkg.outputs.version }}
+        run: |
+          if npm view "${PKG_NAME}@${PKG_VERSION}" version >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### ${PKG_NAME}@${PKG_VERSION} is already on npm"
+              echo "Nothing to publish. Bump \`version\` in package.json to cut a release."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish
+        if: steps.guard.outputs.published == 'false'
+        run: npm publish --access public
